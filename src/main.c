@@ -4,7 +4,7 @@
 
 int main(void)
 {
-    const char* data = "AA";
+    const char* data = "caac";
     char* b = b64(data, strlen(data));
 
     if (b == NULL) {
@@ -12,6 +12,6 @@ int main(void)
         return 1;
     }
 
-    printf("%s\n", b);
+    printf("\n\n%s\n", b);
     return 0;
 }

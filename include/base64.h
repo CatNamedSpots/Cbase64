@@ -6,6 +6,6 @@
 #include <stdio.h>
 #include <string.h>
 
-char* b64(const void* data, size_t length);
+char* b64(const void* bytes, size_t bytes_length);
 
 #endif
