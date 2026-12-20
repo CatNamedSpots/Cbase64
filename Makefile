@@ -18,7 +18,7 @@ CFLAGS += -O2
 endif
 
 # Phony targets name actions, so a file named "test" cannot skip the tests.
-.PHONY: all run test debug sanitize clean
+.PHONY: all run test debug sanitize clean gdb
 
 all: $(BUILD)/b64
 
@@ -31,6 +31,9 @@ test: $(BUILD)/test_base64
 # Run Make again so MODE is set before it reads the build paths.
 debug:
 	$(MAKE) MODE=debug all
+
+gdb: debug
+	gdb -tui ./build/$(CC)/debug/b64
 
 sanitize:
 	$(MAKE) MODE=sanitize test

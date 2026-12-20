@@ -1,4 +1,5 @@
 #include "base64.h"
+#include <cmath>
 #include <stdint.h>
 #include <string.h>
 
@@ -14,6 +15,28 @@ static const char BASE64_ALPHABET[] =
     "abcdefghijklmnopqrstuvwxyz"
     "0123456789+/";
 
+typedef struct {
+    const uint8_t* bytes;
+    size_t data_length;
+    size_t remainder;
+    size_t sextets_count;
+    size_t final_b64_size;
+} b64_data_t;
+
+
+
+b64_data_t create_b64_data_t(const void* data, size_t data_length) {
+    b64_data_t response = {0};
+
+    response.bytes = (const uint8_t*) data;
+    response.data_length = data_length;
+    response.remainder = data_length % 3;
+    response.sextets_count = (data_length / 3) + (response.remainder ? 2 : 0);
+    response.final_b64_size = response.sextets_count + (response.remainder ? 4 : 0) + 1 ;
+
+    return response;
+}
+
 void three_bytes_to_sextets(const uint8_t bytes[3], uint8_t sextets[4]) {
     sextets[0] = (bytes[0] & FIRST_SIX_BITS) >> 2;
     sextets[1] = ((bytes[0] & LAST_TWO_BITS) << 4) | ((bytes[1] & FIRST_FOUR_BITS) >> 4);
@@ -21,49 +44,48 @@ void three_bytes_to_sextets(const uint8_t bytes[3], uint8_t sextets[4]) {
     sextets[3] = (bytes[2] & LAST_6_BITS);
 }
 
-void sextets_to_char_array(const uint8_t* sextets, char* output, size_t length) {
-    for (size_t i = 0; i < length; i++) {
-        output[i] = BASE64_ALPHABET[sextets[i]];
-    }
+void one_byte_to_sextets(const uint8_t byte[1], uint8_t sextets[4]) {
+    memset(sextets, 0, 4);
+    sextets[0] = (byte[0] & FIRST_SIX_BITS) >> 2;
+    sextets[1] = (byte[0] & LAST_TWO_BITS) << 4;
 }
 
-void add_padding_to_b64(char* data, uint8_t padding, size_t length) {
-    if (padding == 0) {
-        return;
-    }
-
-    memset(data + length - padding, '=', padding);
+void two_bytes_to_sextets(const uint8_t bytes[2], uint8_t sextets[4]) {
+    memset(sextets, 0, 4);
+    sextets[0] = (bytes[0] & FIRST_SIX_BITS) >> 2;
+    sextets[1] = ((bytes[0] & LAST_TWO_BITS) << 4) | ((bytes[1] & FIRST_FOUR_BITS) >> 4);
+    sextets[2] = ((bytes[1] & LAST_FOUR_BITS) << 2);
 }
 
-// turns a buffer of bytes into b64
-char* b64(const void* data, size_t length) {
-    const uint8_t* bytes = data;
 
-    const size_t remainder = length % 3; // 0, 1, 2
-    const size_t blocks = length / 3;
-    const size_t sextets_size = blocks * 4;
-    const size_t final_b64_size = sextets_size + remainder;
-
-    char* final_b64 =  malloc(final_b64_size);
-    if (final_b64 == NULL) {
-        return NULL;
-    }
-
-    uint8_t* sextets = malloc(sextets_size * sizeof(uint8_t));
+uint8_t* create_sextets_buffer(b64_data_t b64_data) {
+    uint8_t* sextets = malloc(b64_data.sextets_count * sizeof(uint8_t));
     if (sextets == NULL) {
         return NULL;
     }
 
-    size_t j = 0;
+    size_t sextet_index = 0;
 
-    for (size_t i = 0; i < length - remainder; i += 3) {
-        three_bytes_to_sextets(bytes + i, sextets + j);
-        j += 4;
+    for (size_t i = 0; i < b64_data.sextets_count - b64_data.remainder; i += 3) {
+        three_bytes_to_sextets(b64_data.bytes + i, sextets + sextet_index);
+
+        sextet_index += 4; // for every block (3 bytes) incrememnted, 4 sextets are created
     }
 
-    sextets_to_char_array(sextets, final_b64, sextets_size);
-    add_padding_to_b64(final_b64, remainder, final_b64_size);
+    switch (b64_data.remainder) {
+        case 1:
+            one_byte_to_sextets(b64_data.bytes + b64_data.data_length - 1, sextets);
+            break;
+        case 2:
+            two_bytes_to_sextets(b64_data.bytes + b64_data.data_length - 2, sextets);
+            break;
+    }
 
-    free(sextets);
-    return final_b64;
+    return sextets;
+}
+
+void b64(const void* original_data_buffer_pointer, size_t data_length) {
+    b64_data_t data = create_b64_data_t(original_data_buffer_pointer, data_length);
+
+
 }
