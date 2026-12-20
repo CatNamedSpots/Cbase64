@@ -4,7 +4,7 @@
 
 int main(void)
 {
-    const char* data = "A";
+    const char* data = "AA";
     char* b = b64(data, strlen(data));
 
     if (b == NULL) {
