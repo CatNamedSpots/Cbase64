@@ -2,6 +2,9 @@
 #include <stdint.h>
 #include <string.h>
 
+// 23:02, 20/12/2016. CatNamedSpots:
+// First 2? last 2. Last 6? first 6... good naming convention
+
 #define LAST_6_BITS 0x3F            // 00111111 last 6
 #define FIRST_TWO_BITS 0xC0         // 11000000 first 2
 #define FIRST_FOUR_BITS 0xF0        // 11110000 first 4
@@ -85,4 +88,80 @@ char* b64(const void* original_bytes, size_t bytes_length) {
 
     output_buffer[sextant_index] = '\0';
     return output_buffer;
+}
+
+size_t get_remainder_count(char* b64_string, size_t length) {
+    size_t counter = 0;
+
+    for (size_t i = 0; i < length; i++) {
+        if (b64_string[i] == '=') {
+            counter += 1;
+        }
+    }
+
+    return counter;
+}
+
+
+// 00111111 00111111 00111111 00111111
+// 4 sextant = 3 bytes
+void four_sextet_to_three_bytes(uint8_t sextet[4], uint8_t byte[3]) {
+    byte[0] = (sextet[0] << 2) | (sextet[1] >> 4);
+    byte[1] = ((sextet[1] & LAST_FOUR_BITS) << 4) | (sextet[2] >> 2);
+    byte[2] = ((sextet[2] & LAST_TWO_BITS) << 6) | sextet[3];
+}
+
+size_t char_to_b64_index(char chr) {
+    for (size_t i = 0; i < sizeof(BASE64_ALPHABET); i++) {
+        if (BASE64_ALPHABET[i] == chr) {
+            return i;
+        }
+    }
+
+    return 0;
+}
+
+uint8_t* from_b64(char* b64_string, size_t length) {
+    size_t remainder = get_remainder_count(b64_string, length);
+    size_t length_minus_remainder = length - (remainder ? 4 : 0);
+    size_t sextant_groups_count = length_minus_remainder / 4;
+    size_t bytes_count = sextant_groups_count * 3;
+    size_t total_bytes = bytes_count + (remainder ? 3 - remainder : 0);
+
+    uint8_t* bytes_buffer = (uint8_t*) malloc(total_bytes);
+
+    size_t j = 0;
+
+    for (size_t i = 0; i < length_minus_remainder; i += 4) {
+        uint8_t temp_sextet[4];
+
+
+
+        for (size_t k = 0; k < 4; k++) {
+            temp_sextet[k] = char_to_b64_index(b64_string[i + k]);
+        }
+
+        four_sextet_to_three_bytes(temp_sextet, bytes_buffer + j);
+
+        j += 3;
+    }
+
+    if (remainder > 0) {
+        uint8_t temp_sextet[4] = {0};
+        uint8_t temp_bytes[3];
+
+        for (size_t k = 0; k < 4 - remainder; k++) {
+            temp_sextet[k] = char_to_b64_index(
+                b64_string[length_minus_remainder + k]
+            );
+        }
+
+        four_sextet_to_three_bytes(temp_sextet, temp_bytes);
+
+        memcpy(bytes_buffer + j, temp_bytes, 3 - remainder);
+
+        j += 3 - remainder;
+    }
+
+    return bytes_buffer;
 }
